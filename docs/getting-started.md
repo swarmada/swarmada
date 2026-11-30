@@ -163,6 +163,10 @@ sequence is the one in tier 2, with your adapter in place of the simulation adap
   inside the window and, unless the namespace's `SwarmadaConfig` turns verification
   off, carries a signature that verifies. A robot arrives as a `DiscoveredRobot`, and
   `swarmctl admit` creates the `Robot`.
+- **After the install.** `helm install --wait` can return before the API server
+  reaches the admission webhooks, and an apply right after it is refused. Run your
+  first apply as a server-side dry run until it is admitted, as the [chart
+  README](../deploy/swarmada/README.md#install--upgrade--uninstall) shows.
 - **Images.** No manager image and no adapter image is published. Build them and load
   them into the cluster, as the [README](../README.md#using-an-existing-cluster) shows for
   the simulation adapter.
