@@ -27,6 +27,16 @@ helm upgrade swarmada deploy/swarmada -n swarmada-system
 helm uninstall swarmada -n swarmada-system   # CRDs and CRs are KEPT (see below)
 ```
 
+`helm install --wait` returns when the manager's pod reads Ready. For a short time after that,
+the API server may not yet reach the admission webhooks, and an apply is refused with
+`connect: connection refused`. Before your first apply, run it as a server-side dry run until
+the webhooks admit it:
+
+```sh
+until kubectl apply --dry-run=server -f <file>; do sleep 5; done
+kubectl apply -f <file>
+```
+
 The chart's default image is `ghcr.io/swarmada/swarmada` at the chart's `appVersion`,
 published for `linux/amd64` and `linux/arm64` and signed by the release workflow. The chart
 does not check the signature: verify the image as

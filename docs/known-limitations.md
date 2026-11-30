@@ -32,6 +32,20 @@ refused at admission.
 
 **Instead.** Use Kubernetes 1.31 or later.
 
+### `helm install --wait` can return before the admission webhooks answer
+
+**Limitation.** `--wait` waits until the manager's pod reads Ready. For a short time after that,
+the API server may not yet reach the admission webhooks.
+
+**What you will see.** An apply right after the install has the resources that the validating
+webhooks check refused, with `failed calling webhook` and `connect: connection refused`. Other
+resources in the same apply can be created, so the apply is left half done. The same apply a
+moment later is admitted.
+
+**Instead.** Before your first apply, run it as a server-side dry run until it is admitted:
+`until kubectl apply --dry-run=server -f <file>; do sleep 5; done`. Then apply it. `make first-run`
+waits for the webhooks before it applies anything.
+
 ### Python SDK: install from the repository, Python 3.10 or later
 
 **Limitation.** `swarmada-sdk` and the conformance harness are not on PyPI. The SDK and the adapter
