@@ -10,6 +10,178 @@ were **added** or **amended**; the version increment follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-02
+
+**Components `0.4.2`**, implementing RFC-0001 v0.4. The spec version stays `0.4`: no normative
+RFC text changed. Fleet-adapter contract `1.4.0` (`fleet_adapter.v1`), supported range
+`>=1.3.0 <1.5.0`, unchanged. Conformance suite revision `2026.11.14`, unchanged.
+
+- **Versions:** `pyproject.toml` and the chart's `version` and `appVersion` are `0.4.2`. The
+  release is tagged `v0.4.2`; the spec keeps its tag, `rfc-0001-v0.4`.
+- **Image:** `ghcr.io/swarmada/swarmada:0.4.2` is published and signed, and a default
+  `helm install` pulls it.
+- **API and protocol:** no CRD, proto or contract-version change.
+- **Upgrading:** an adapter built from the adapter template before 0.4.2 keeps the template's
+  earlier stop, cancel and supersession behaviour until it takes the template's changes (see
+  *Fixed*).
+
+### Added
+
+- **`adapters/COMPATIBILITY.md`: one table for reference adapter releases.** Each row gives the
+  contract version the release declares, the RFC-0001 revision it was built against, and the
+  control-plane release and conformance result it was tested with. Its first rows are
+  `fleet-adapter-ros2` `v1.3.0` and `fleet-adapter-vda5050` `v1.4.0`, both tested against 0.4.1.
+  Five passages that said every reference adapter records contract `1.0.0` now point to the
+  table. RFC-0001's core spec and overview still say so, and change in the RFC's next draft.
+- **`adapters/COMPATIBILITY.md` and `adapters/REGISTRY.md` record `fleet-adapter-vda5050`
+  `v1.4.2`.** From `v1.4.1`, one process serves several vehicles, at contract `1.4.0`. Tested
+  against 0.4.1 on its tagged commit at suite `2026.11.14`, `v1.4.2` passed 53 checks, failed
+  none and skipped 26, with the profile verdict `not-established` and no required check failed.
+  The compatibility table has a row for it, and the registry's row cites that run. Each of the
+  table's rows comes from a run that names one robot, so the rows for an adapter that serves
+  several robots aren't measured there. The table now says that the third number of an
+  adapter's version counts its releases, not its fixes.
+- **Docs: Swarmada at home, a path on one computer.** `docs/home/` is three pages: run Swarmada
+  with simulated robots, connect a ROS 2 hobby robot that runs Humble or Jazzy with Nav2, and
+  write a task for a home routine that a Kubernetes `CronJob` starts every evening. Each page
+  creates its own `kind` cluster and deletes it at the end. Pages 2 and 3 were tested with a
+  ROS 2 container standing in for the robot, not on hardware, and each page says what it was
+  tested on. The README and `docs/getting-started.md` link to the path.
+
+### Fixed
+
+- **Adapters: a stop is answered at once, and a cancel only from witnessed rest.** The
+  simulation adapter and the adapter template answer each stop `ESTOP_STATE_STOPPING` when it is
+  commanded, then `STOPPED` once a reading shows the robot at rest, or `FAILED` if rest is not
+  confirmed in time. The wait runs off the stream the stop came on, so a second stop, a fence's
+  next command or a lease renewal no longer waits behind it. A cancel is answered
+  `STOPPED_SAFELY` only once a reading taken after the stop shows the robot at rest, and
+  otherwise `STOP_UNCONFIRMED` (`acknowledged=false` below contract 1.4.0); before, it was
+  answered `STOPPED_SAFELY` the moment the stop was commanded, so another robot could take the
+  action while the first was still moving. A fence's clear now takes effect and is answered even
+  if answering the fence faults; before, the robot stayed latched and refused all later work.
+  The conformance suite now grades C5.6 PASS on the simulation adapter, where it was skipped.
+  Four of the 0.4.1 known limitations are removed.
+- **Adapters: a cancel's answer has a 1.5 s deadline from its arrival.** The simulation adapter
+  and the adapter template answer `STOPPED_SAFELY` once a reading shows the robot at rest,
+  otherwise `STOP_UNCONFIRMED` (`acknowledged=false` below contract 1.4.0) at the deadline,
+  measured at 1.501–1.506 s in the tests, inside the control plane's 2 s wait; before, an
+  unwitnessed cancel was answered after that wait, at 2.1 s or more.
+- **Adapters: a superseded process stops every robot and stays idle.** When a newer stream under
+  the same adapter identity replaces one of theirs, the control plane closes the old stream
+  `ABORTED`. The simulation adapter and the adapter template now stop every robot they drive
+  and drop its work, refuse work that still arrives (`ROBOT_UNAVAILABLE`), close their other
+  stream and dial neither again; the process stays up and idle until it is terminated, as
+  RFC-0001 requires. Before, both redialled, displaced the newer stream in turn and kept driving
+  their work. A stream dropped any other way, `UNAVAILABLE` included, is redialled as before.
+  Two of the 0.4.1 known limitations are removed, and "One live stream per Fleet Adapter
+  identity" in `docs/known-limitations.md` says what the two adapters now do.
+- **An adapter stays Connected through a large stop fan-out.** Each heartbeat was recorded on
+  the adapter's `ControlStream` receive loop, behind the stop's Robot status writes, so
+  `status.lastHeartbeat` stopped for the fan-out (about 19 s at 100 robots). The adapter turned
+  `Degraded`, and the dispatch gate withheld new work from every robot on it meanwhile. A
+  heartbeat is now recorded when it arrives, ahead of the messages queued before it, until the
+  oldest of them is three heartbeat intervals old (30 s at the default). Every heartbeat newer
+  than the one recorded is written. Each robot's `lastSeenAt` stamp is written by a worker per
+  adapter, at most once per half the offline threshold. In tests with 100 simulated robots on
+  one adapter, its largest heartbeat age during a fan-out was 5 s, against the 10 s `Degraded`
+  threshold.
+- **A robot's position reports no longer read it past the cache after writes that do not move
+  it.** A stop's status writes on each robot it holds (its record, `estopState`, `estopHeldBy`)
+  and each `lastSeenAt` stamp made a new version of the Robot. Each new version cost the robot's
+  next position report a read past the Zone Controller's cache, and during a stop those reads
+  share the manager's client budget with the stop's own reads. A report that moves the robot
+  nowhere is now decided on the cache whatever the version. While a move's status write is in
+  flight, the robot's reports still read past the cache, and a move out of a zone under a stop
+  is still checked against the API server's copy.
+- **A held requeue no longer lists the namespace every second.** A requeue held under a stop
+  scheduled another pass after 1 s, and each such pass listed the namespace's Robots past the
+  cache, for as long as the stop stood. The hold now schedules no pass of its own, and the
+  request goes ahead on the executor guard's next check after the stop clears, at most 5 s
+  later.
+- **A telemetry frame copies one Robot, not the whole namespace.** Each frame found its Robot by
+  listing the namespace from the manager's cache, which copied every Robot in it. The lookup now
+  copies only the Robot it returns. In the tests, a lookup made 156 allocations at 10 robots and
+  1,416 at 100 before, and 31 at both after.
+- **Adapter comments: a cancel that is not confirmed is answered when its deadline passes.**
+  Three comments in the simulation adapter and the adapter template said such a cancel is
+  answered within, or by, its 1.5 s deadline. A timer answers it when the deadline passes,
+  measured at 1.501–1.506 s after the cancel arrives in the tests. Comments only; no behaviour
+  changes.
+- **Simulation adapter image: its dependency comment gives the declared floors.** The comment
+  above `Dockerfile.sim-adapter`'s `pip install` line gave `grpcio>=1.62` and
+  `protobuf>=6.33.5`, and called every pin the version `uv.lock` resolves. It now gives
+  `pyproject.toml`'s floors, `grpcio>=1.64.1` and `protobuf>=3.20.3`, and says the image's
+  protobuf pin, 6.33.6, is above the 5.29.6 `uv.lock` resolves. Comment only; the pins and the
+  image are unchanged.
+- **Docs: four adapter commands and requirements match the released adapters.** The ROS 2
+  conformance commands give each run a latch file of its own: a run ends with the harness's edge
+  estop, which writes the adapter's default latch file, and before, every later run with the
+  default robot id was refused until that file was removed. The VDA 5050 local run and smoke
+  test pass `--insecure`, and its command against a real MQTT broker passes the adapter's client
+  certificate; without one or the other, the adapter refuses to start. The prerequisites say
+  that each adapter states its own Python floor: 3.10 or newer for the ROS 2 adapter, 3.12 or
+  newer for the VDA 5050 one.
+- **Docs: the quickstart's end state and the published manager image.**
+  `docs/getting-started.md`, `docs/quickstart.md` and the quickstart's README said that after
+  `make quickstart` two actions stay `Pending` and a task stays `Running`. All three actions and
+  the task end `Succeeded`, on the one robot with an adapter. Tier 3 of
+  `docs/getting-started.md` said no manager image is published; it is published and signed, and
+  the chart uses it by default. No adapter image is published.
+- **The docs check reads commands printed as `bin/swarmctl`.** `make docs-cli-check` resolves
+  every `swarmctl` command printed in the docs against the CLI. It now also reads
+  `bin/swarmctl …`, `./bin/swarmctl …` and `./swarmctl …`, which it skipped before, so a wrong
+  command printed that way could pass. The command that builds the binary is not read as one.
+
+### Known limitations
+
+Each is described in [docs/known-limitations.md](docs/known-limitations.md), with what to do
+instead.
+
+- **New: `helm install --wait` can return before the admission webhooks answer.** For a short
+  time after the manager's pod reads Ready, an apply can be refused with
+  `connect: connection refused`, while other resources in the same apply are created, so it is
+  left half done. The chart README gives the wait: run the first apply as a server-side dry run
+  until it is admitted, then apply it. Tier 3 of `docs/getting-started.md` points to it.
+- **New: automation bound to `cluster-admin` can clear an estop.** A role whose verbs include
+  `*` grants `estop-clear`, and `cluster-admin` is one. `docs/operations.md` now says that
+  automation such as a GitOps controller must not run with it, cluster-wide or in a namespace
+  that holds Swarmada's resources. The entry says what a sync that removes the stop's
+  annotation does: the stop clears, and its robots stay `Resuming`, withheld from dispatch,
+  until an operator releases them.
+- **New: each dispatch pass reads every robot in its namespace.** Each dispatch pass for a
+  `Pending` action reads every `Robot` in its namespace twice, with or without a stop: once from
+  the manager's cache, which copies each robot, and once from the API server, to check that no
+  other robot carries the chosen robot's robot-id. A pass costs more as the namespace grows; for
+  hundreds of robots in one namespace, raise `--kube-api-qps` and `--kube-api-burst`. A fix is
+  planned for a later release.
+- **New: a 1.3.x adapter connection is given work.** A 0.4.x control plane gives work to the
+  robots of an adapter at contract `1.3.x`, where RFC-0001's candidate filter 9 sends such a
+  connection every stop and no work; to follow the RFC, start the manager with
+  `--require-latch-contract`.
+- **New: a VDA 5050 vehicle paused at its pause button during a stop can drive after the stop.**
+  `fleet-adapter-vda5050` holds a vehicle under a stop with its own pause (`startPause`), and sends
+  a `stopPause` before the first order after the stop is cleared. A vehicle can be configured so
+  that `stopPause` also releases a pause set with its pause button. On such a vehicle, a pause
+  pressed at the vehicle during the stop is released with the adapter's, and the vehicle drives
+  that order. While a stop is in force, hold a VDA 5050 vehicle with its emergency stop, which no
+  `stopPause` releases.
+- **Updated: a zone or namespace stop can take longer than RFC-0001's 2 s to record every
+  outcome.** The entry now gives times from tests with 100 simulated robots per stop, on the
+  default client budget: every robot acknowledged its stop within about 0.2 s, and the last
+  outcome was recorded about 12 to 13 s after the operator's trigger (the median of 38 stops;
+  16 s at most). A stop writes about three status updates per robot, and these queue on the
+  manager's client budget. Stops of 50 robots, the size the RFC's bound names, have not been
+  measured on 0.4.1 or later.
+- **Updated: a large stop slows reads and writes on the manager's client budget.** The entry no
+  longer says that a position frame reads the `Robot` past the cache because of the stop's own
+  writes, and its 25-robot figure, measured before that change, is removed.
+- **Updated: one live stream per Fleet Adapter identity.** It says what the simulation adapter
+  and the adapter template now do when their stream is superseded.
+- **Removed:** the six entries on the adapter template and the simulation adapter that answered
+  a cancel `STOPPED_SAFELY` without reading that the robot is at rest, confirmed a stop on the
+  stream that carried it, and redialled a stream closed as superseded.
+
 ## [0.4.1] - 2026-11-19
 
 **Components `0.4.1`**, implementing RFC-0001 v0.4. The spec version stays `0.4`: no normative
@@ -2191,6 +2363,7 @@ contract note above), but the results are worth reading:
   and reconnects rather than raising an uncaught error, keeping an estop path live
   across transient connectivity loss.
 
-[Unreleased]: https://github.com/swarmada/swarmada/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/swarmada/swarmada/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/swarmada/swarmada/releases/tag/v0.4.2
 [0.4.1]: https://github.com/swarmada/swarmada/releases/tag/v0.4.1
 [RFC-0001 v0.4]: https://github.com/swarmada/swarmada/releases/tag/rfc-0001-v0.4
