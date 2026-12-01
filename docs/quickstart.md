@@ -65,7 +65,7 @@ Every scenario runs LIVE (`sim-robot-001` driven by a real adapter process) unle
 
 | Scenario | What it shows |
 |---|---|
-| `healthy-fleet` (default) | 3 robots come up; the one live robot is assigned an action and completes it. The other two actions stay `Pending`: the two robots without an adapter report no position, so none is placed in the zone and candidate filter 2 withholds them |
+| `healthy-fleet` (default) | 3 robots come up; the one live robot, `sim-robot-001`, is assigned all three actions and completes them, and the task that holds one of them reaches `Succeeded` |
 | `battery-edge` | one robot's battery drains while it keeps its task; the other robots report no position, so it is the only candidate and no comparison is staged (`battery-handoff` stages one) |
 | `battery-handoff` | a robot's battery drops mid-task; the task is safely handed off |
 | `hardware-fault` | **Demo B** — a camera fails mid-task; capability degrades, the task reroutes, then recovers |
