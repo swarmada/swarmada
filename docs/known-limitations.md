@@ -1731,6 +1731,25 @@ password for the broker, and the broker must allow anonymous clients.
 **Instead.** Keep the broker on a private network that only the adapters and the vehicles reach.
 TLS and a login are planned for 0.5.0.
 
+### A VDA 5050 vehicle paused at its pause button during a stop can drive after the stop
+
+**Limitation.** VDA 5050 2.0.0 reports that a vehicle is paused, not who paused it. The VDA 5050
+adapter (`fleet-adapter-vda5050`) holds a vehicle under a stop with its own pause (`startPause`),
+and sends a `stopPause` before the first order after the stop is cleared. Its pause holds the
+vehicle from the stop until that order, which can be hours. VDA 5050 2.0.0 lets a vehicle be
+configured so that `stopPause` also releases a pause set with its pause button. On such a vehicle,
+a pause pressed at the vehicle in that time is released with the adapter's, and the vehicle drives
+the order. A pause pressed at any other time is seen: the adapter refuses that vehicle work,
+`ROBOT_UNAVAILABLE` "paused at the vehicle".
+
+**What you will see.** A vehicle that someone paused at the vehicle during a stop drives when it is
+next given work after the stop is cleared. Nothing in Swarmada shows that it was paused at the
+vehicle.
+
+**Instead.** While a stop is in force, hold a VDA 5050 vehicle with its emergency stop, not its
+pause button. A `stopPause` does not release an emergency stop. To know whether your vehicles are
+affected, check whether their `stopPause` is configured to release the pause button.
+
 ## Compute results
 
 ### A ComputeEndpoint result declares no value domain
