@@ -10,8 +10,8 @@ make quickstart
 
 That runs [`run.sh`](run.sh), which brings up a **real** control plane (no mocks),
 applies the maintained sample fleet, drives the robots Ready, and lets the real
-scheduler assign work. On the default (LIVE) path the one live robot is assigned an action
-and completes it, and the other two sample actions stay `Pending` (see
+scheduler assign work. On the default (LIVE) path the one live robot is assigned all three
+sample actions and completes them (see
 [Honest notes](#honest-notes-what-is-and-isnt-real)). It ends with a success line and
 leaves the cluster up so you can poke at it.
 
@@ -98,17 +98,17 @@ fleettask.swarmada.io/receiving-round-001 created
     a FleetAction was completed by the live robot ✓
 
 NAME            PHASE   ZONE          BATTERY   ACTION   AGE
-sim-robot-001   Idle    warehouse-a   99                 43s
-sim-robot-002   Idle    warehouse-a   85                 43s
-sim-robot-003   Idle    warehouse-a   85                 43s
+sim-robot-001   Idle    warehouse-a   99                 116s
+sim-robot-002   Idle    warehouse-a   85                 116s
+sim-robot-003   Idle    warehouse-a   85                 116s
 
 NAME                               TYPE       VERB   PHASE       OUTCOME   PRIORITY   ROBOT           ZONE          AGE
-deliver-pallet-001                 Navigate          Succeeded             High       sim-robot-001   warehouse-a   43s
-inspect-receiving-dock             Navigate          Pending               Normal                     warehouse-a   43s
-receiving-round-001-inspect-dock   Navigate          Pending               Normal                     warehouse-a   43s
+deliver-pallet-001                 Navigate          Succeeded             High       sim-robot-001   warehouse-a   116s
+inspect-receiving-dock             Navigate          Succeeded             Normal     sim-robot-001   warehouse-a   116s
+receiving-round-001-inspect-dock   Navigate          Succeeded             Normal     sim-robot-001   warehouse-a   116s
 
-NAME                  PHASE     ACTIONS         DESIRED   AGE
-receiving-round-001   Running   0/1 Succeeded   Running   43s
+NAME                  PHASE       ACTIONS         DESIRED   AGE
+receiving-round-001   Succeeded   1/1 Succeeded   Running   116s
 
 ✅ Quickstart end state reached: all robots Idle, the real scheduler
    assigned a FleetAction in warehouse-a, and the live robot completed one.
@@ -255,9 +255,9 @@ below.
   `sim-robot-003` are status-projected they run no adapter and report no
   position, so the Zone Controller never places them in `warehouse-a`: their
   `status.currentZone` stays empty and candidate filter 2 withholds them from
-  every action in the zone. The scheduler assigns one action to `sim-robot-001`,
-  which completes it, and the other two stay `Pending` — which is the end state
-  `healthy-fleet` checks. With one eligible robot there is nothing for
+  every action in the zone. The scheduler assigns all three actions to
+  `sim-robot-001`, which completes them; the end state `healthy-fleet` checks is
+  that it completed one. With one eligible robot there is nothing for
   `DefaultScheduler.SelectRobot` (`internal/scheduler/scheduler.go`) to compare, so
   this run does not stage a battery comparison between robots.
 

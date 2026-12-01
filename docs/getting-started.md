@@ -8,7 +8,7 @@ building on what a tier shows, read [Known limitations](known-limitations.md).
 | :--- | :------ | :------- | :-------------- |
 | 1. Try it | `make quickstart` | Docker, `kind`, `kubectl`, `make`, Go 1.26 or later, `python3` with `grpcio`, `protobuf` and `pyyaml` | A control plane on a local cluster, and a simulated robot that completed an action |
 | 2. Connect an adapter | `make first-run` | Docker, `kind`, `kubectl`, `make`, Go 1.26 or later, `helm` | A robot admitted through the admission webhooks, and a `FleetTask` that reached `Succeeded` over mTLS |
-| 3. Your own robot | An adapter for your robot | A cluster, an adapter inside the contract window, images you build | The tier 2 sequence, with your robot |
+| 3. Your own robot | An adapter for your robot | A cluster, an adapter inside the contract window, an adapter image you build | The tier 2 sequence, with your robot |
 
 No tier needs hardware. Tiers 1 and 2 each create their own `kind` cluster.
 [Swarmada at home](home/README.md) takes the same path on one computer, with a ROS 2
@@ -49,10 +49,9 @@ starts `✅ Quickstart end state reached` and leaves the cluster running. To loo
 kubectl get robots,fleetactions,fleettasks -n warehouse-a
 ```
 
-Three robots read `Idle`, and the action `deliver-pallet-001` reads `Succeeded` on
-`sim-robot-001`, the robot with an adapter. The other two actions stay `Pending`, and
-the task that holds one of them stays `Running`; the [scenario
-table](quickstart.md#the-demos--scenarios) says why.
+Three robots read `Idle`. All three actions read `Succeeded` on `sim-robot-001`, the
+robot with an adapter, and so does the task that holds one of them. The [scenario
+table](quickstart.md#the-demos--scenarios) says what each scenario shows.
 
 To run a scenario by name, set `SCENARIO`. Each run reuses the cluster.
 
@@ -167,9 +166,12 @@ sequence is the one in tier 2, with your adapter in place of the simulation adap
   reaches the admission webhooks, and an apply right after it is refused. Run your
   first apply as a server-side dry run until it is admitted, as the [chart
   README](../deploy/swarmada/README.md#install--upgrade--uninstall) shows.
-- **Images.** No manager image and no adapter image is published. Build them and load
-  them into the cluster, as the [README](../README.md#using-an-existing-cluster) shows for
-  the simulation adapter.
+- **Images.** The manager image, `ghcr.io/swarmada/swarmada`, is published for
+  `linux/amd64` and `linux/arm64` and signed with cosign, and the Helm chart uses it by
+  default ([container registry](container-registry.md)). No adapter image is published:
+  build your adapter's image and load it into the cluster, as the
+  [README](../README.md#using-an-existing-cluster) shows for the simulation adapter, or
+  run the adapter outside the cluster.
 - **Hardware.** Every conformance result to date was earned in simulation; none on
   physical hardware. Swarmada does not replace physical safety hardware. A
   passing conformance report shows that an adapter speaks the protocol correctly; it
