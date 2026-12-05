@@ -10,7 +10,7 @@ were **added** or **amended**; the version increment follows
 
 ## [Unreleased]
 
-## [0.4.2] - 2026-12-02
+## [0.4.2] - 2026-12-04
 
 **Components `0.4.2`**, implementing RFC-0001 v0.4. The spec version stays `0.4`: no normative
 RFC text changed. Fleet-adapter contract `1.4.0` (`fleet_adapter.v1`), supported range
